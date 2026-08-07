@@ -5,29 +5,35 @@
 local env = _G
 
 -- =============================================================================
--- TASK LIBRARY POLYFILL (for executors without task: Delta, etc.)
+-- TASK LIBRARY POLYFILL (for executors with missing task methods: Delta, etc.)
+-- Delta has `task` as a table but task.spawn may be nil after Luraph obfuscation
 -- =============================================================================
-if not task then
-    local hb = game:GetService("RunService").Heartbeat
-    task = {
-        spawn = function(f) local co = coroutine.create(f); coroutine.resume(co) end,
-        wait = function(t)
-            if not t or t <= 0 then hb:Wait(); return end
-            local deadline = os.clock() + t
-            repeat hb:Wait() until os.clock() >= deadline
-        end,
-        delay = function(t, f)
-            local co = coroutine.create(function()
-                if t and t > 0 then
-                    local deadline = os.clock() + t
-                    repeat hb:Wait() until os.clock() >= deadline
-                end
-                f()
-            end)
-            coroutine.resume(co)
-        end,
-        cancel = function() end
-    }
+if not task then task = {} end
+local hb = game:GetService("RunService").Heartbeat
+if not task.spawn then
+    task.spawn = function(f) local co = coroutine.create(f); coroutine.resume(co) end
+end
+if not task.wait then
+    task.wait = function(t)
+        if not t or t <= 0 then hb:Wait(); return end
+        local deadline = os.clock() + t
+        repeat hb:Wait() until os.clock() >= deadline
+    end
+end
+if not task.delay then
+    task.delay = function(t, f)
+        local co = coroutine.create(function()
+            if t and t > 0 then
+                local deadline = os.clock() + t
+                repeat hb:Wait() until os.clock() >= deadline
+            end
+            f()
+        end)
+        coroutine.resume(co)
+    end
+end
+if not task.cancel then
+    task.cancel = function() end
 end
 
 -- =============================================================================
